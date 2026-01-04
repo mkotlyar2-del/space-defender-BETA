@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Space Defender</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #050505;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: all;
+            z-index: 10;
+        }
+        .btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+            color: white;
+            margin: 10px;
+        }
+        .btn:hover {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        .score-val {
+            font-size: 2rem;
+            font-weight: 800;
+            text-shadow: 0 0 10px #3b82f6;
+        }
+        #upgrade-notice {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #4ade80;
+            font-weight: 900;
+            font-size: 3rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            text-align: center;
+            z-index: 5;
+        }
+        
+        .ability-hud-wrapper {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 20px;
+            pointer-events: none;
+        }
+        .ability-container {
+            width: 90px;
+            height: 90px;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        .ability-ring-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: rotate(-90deg);
+        }
+        .ability-bg-circle {
+            fill: rgba(15, 23, 42, 0.8);
+            stroke: rgba(255, 255, 255, 0.1);
+            stroke-width: 6;
+        }
+        .ability-progress-circle {
+            fill: none;
+            stroke: #a855f7;
+            stroke-width: 6;
+            stroke-linecap: round;
+            stroke-dasharray: 251.2;
+            stroke-dashoffset: 251.2;
+            transition: stroke-dashoffset 0.1s linear, stroke 0.3s;
+        }
+        .ability-timer-text {
+            font-weight: 900;
+            font-size: 1.2rem;
+            color: white;
+            z-index: 1;
+            text-shadow: 0 0 10px rgba(168, 85, 247, 0.5);
+            text-align: center;
+        }
+        .ability-name-label {
+            position: absolute;
+            bottom: -25px;
+            width: 150px;
+            text-align: center;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65rem;
+            font-weight: bold;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #a855f7;
+        }
+
+        .ability-choice-card {
+            background: rgba(30, 41, 59, 0.9);
+            border: 2px solid #3b82f6;
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            width: 180px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .ability-choice-card:hover {
+            transform: translateY(-10px);
+            border-color: #4ade80;
+            background: rgba(51, 65, 85, 0.95);
+        }
+
+        #passive-ui {
+            position: absolute;
+            bottom: 140px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            align-items: flex-end;
+        }
+        .badge {
+            background: rgba(234, 179, 8, 0.2);
+            border: 1px solid #eab308;
+            color: #eab308;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 0.75rem;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui-layer">
+    <div class="flex justify-between items-start">
+        <div>
+            <div class="text-sm uppercase opacity-70">Score</div>
+            <div id="score" class="score-val">0</div>
+        </div>
+        <div class="text-right">
+            <div class="text-sm uppercase opacity-70">Hull</div>
+            <div id="lives" class="score-val text-red-500">❤❤❤❤❤❤❤❤❤❤</div>
+        </div>
+    </div>
+    <div id="upgrade-notice">UPGRADED & REPAIRED!</div>
+    
+    <div id="passive-ui">
+        <div id="turret-ui" class="badge">AUTO-TURRET ACTIVE</div>
+        <div id="minion-ui" class="badge" style="border-color: #06b6d4; color: #06b6d4; background: rgba(6, 182, 212, 0.2)">MINION SWARM ACTIVE</div>
+    </div>
+
+    <div class="ability-hud-wrapper">
+        <div id="ability-container-1" class="ability-container">
+            <svg class="ability-ring-svg" width="90" height="90">
+                <circle class="ability-bg-circle" cx="45" cy="45" r="40" />
+                <circle id="ability-progress-1" class="ability-progress-circle" cx="45" cy="45" r="40" />
+            </svg>
+            <div id="ability-timer-text-1" class="ability-timer-text">READY</div>
+            <div id="ability-name-label-1" class="ability-name-label">ABILITY (E)</div>
+        </div>
+    </div>
+</div>
+
+<div id="start-menu" class="menu-overlay">
+    <h1 class="text-6xl font-black mb-4 tracking-tighter text-blue-500 text-center">SPACE DEFENDER</h1>
+    <div class="bg-blue-900/20 border border-blue-500/30 p-6 rounded-2xl mb-8 max-w-md text-center">
+        <p class="text-gray-300 mb-4">Evolutionary Combat Simulator</p>
+        <div class="grid grid-cols-2 gap-2 text-xs text-left text-gray-400">
+            <div class="bg-black/40 p-2 rounded">LV1: Dual Cannons</div>
+            <div class="bg-black/40 p-2 rounded">LV2: Choose Ability</div>
+            <div class="bg-black/40 p-2 rounded">LV4: Auto-Turret</div>
+            <div class="bg-black/40 p-2 rounded">LV5: Final Ascension</div>
+        </div>
+        <p class="text-white mt-6 font-bold">WASD to Move | Space to Fire | E for Ability</p>
+    </div>
+    <button class="btn" onclick="startGame()">START MISSION</button>
+</div>
+
+<div id="ability-menu" class="menu-overlay" style="display: none;">
+    <h1 id="ability-title" class="text-4xl font-black mb-2 text-white italic text-center uppercase">Choose Special</h1>
+    <p id="ability-desc" class="text-blue-400 font-bold mb-8 text-center px-4">SELECT A SPECIAL ABILITY SYSTEM</p>
+    <div id="ability-grid" class="flex flex-wrap justify-center gap-6 px-4 max-w-4xl">
+        <!-- Choices injected by JS -->
+    </div>
+</div>
+
+<div id="game-over-menu" class="menu-overlay" style="display: none;">
+    <h1 class="text-6xl font-black mb-4 text-red-600">MISSION FAILED</h1>
+    <div class="text-2xl mb-4 text-white">Final Score: <span id="final-score" class="text-blue-400 font-bold">0</span></div>
+    <button class="btn" onclick="startGame()">REDEPLOY</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    const startMenu = document.getElementById('start-menu');
+    const abilityMenu = document.getElementById('ability-menu');
+    const abilityGrid = document.getElementById('ability-grid');
+    const gameOverMenu = document.getElementById('game-over-menu');
+    const finalScoreEl = document.getElementById('final-score');
+    const upgradeNotice = document.getElementById('upgrade-notice');
+    const turretUi = document.getElementById('turret-ui');
+    const minionUi = document.getElementById('minion-ui');
+    
+    const abilityProgress1 = document.getElementById('ability-progress-1');
+    const abilityTimerText1 = document.getElementById('ability-timer-text-1');
+    const abilityNameLabel1 = document.getElementById('ability-name-label-1');
+
+    let gameActive = false;
+    let gamePaused = false;
+    let score = 0;
+    let lives = 10;
+    const MAX_LIVES = 10;
+    let player, bullets, enemies, enemyBullets, particles, stars, powerups, shockwaves, abilityProjectiles, minions;
+    let keys = {};
+    let spacePressed = false;
+    let timeSlowFactor = 1;
+    let timeSlowTimer = 0;
+
+    const ABILITIES = {
+        shockwave: { icon: '💥', name: 'Shockwave', desc: 'Clears all nearby enemies and projectiles.' },
+        timewarp: { icon: '⏳', name: 'Time Warp', desc: 'Slows time for enemies while you remain fast.' },
+        bubblebomb: { icon: '🫧', name: 'Bubble Bomb', desc: 'Fires an energy orb that bursts into 360° fire.' }
+    };
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    class Minion {
+        constructor(angleOffset) {
+            this.angle = angleOffset;
+            this.orbitRadius = 75;
+            this.shootCooldown = 40;
+            this.radius = 8;
+        }
+        update() {
+            this.angle += 0.05 * timeSlowFactor;
+            this.x = player.x + Math.cos(this.angle) * this.orbitRadius;
+            this.y = player.y + Math.sin(this.angle) * this.orbitRadius;
+            
+            this.shootCooldown -= timeSlowFactor;
+            if (this.shootCooldown <= 0) {
+                const target = player.findClosestEnemy(this.x, this.y);
+                if (target) {
+                    const angle = Math.atan2(target.y - this.y, target.x - this.x);
+                    const b = new Bullet(this.x, this.y, '#06b6d4', -10, 3);
+                    b.vx = Math.cos(angle) * 10;
+                    b.vy = Math.sin(angle) * 10;
+                    b.update = function() {
+                        this.x += this.vx * timeSlowFactor;
+                        this.y += this.vy * timeSlowFactor;
+                    };
+                    bullets.push(b);
+                    this.shootCooldown = 60;
+                }
+            }
+        }
+        draw() {
+            ctx.save();
+            ctx.shadowBlur = 10; ctx.shadowColor = '#06b6d4';
+            ctx.fillStyle = '#06b6d4';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class Player {
+        constructor() {
+            this.width = 40;
+            this.height = 40;
+            this.x = canvas.width / 2;
+            this.y = canvas.height - 80;
+            this.baseSpeed = 5; 
+            this.speed = 5;     
+            this.color = '#3b82f6';
+            this.recoilY = 0;
+            this.scale = 1;
+            this.evolution = 0; 
+            this.activeAbility = null;
+            this.abilityCooldown = 0;
+            this.abilityMaxCooldown = 0;
+            this.turretCooldown = 0;
+            this.hasMinions = false;
+        }
+
+        shoot() {
+            this.recoilY = 8; this.scale = 0.85;
+            if (this.evolution === 0) {
+                bullets.push(new Bullet(this.x, this.y - 20, '#fbbf24', -10));
+            } else if (this.evolution >= 1 && this.evolution < 3) {
+                bullets.push(new Bullet(this.x - 12, this.y - 10, '#4ade80', -12));
+                bullets.push(new Bullet(this.x + 12, this.y - 10, '#4ade80', -12));
+            } else if (this.evolution >= 3) {
+                const color = this.evolution >= 5 ? '#06b6d4' : '#a855f7';
+                bullets.push(new Bullet(this.x, this.y - 25, color, -14, 6));
+                bullets.push(new Bullet(this.x - 18, this.y - 5, color, -13, 5));
+                bullets.push(new Bullet(this.x + 18, this.y - 5, color, -13, 5));
+                if (this.evolution >= 4) {
+                    bullets.push(new Bullet(this.x - 35, this.y + 5, '#ffffff', -14, 4));
+                    bullets.push(new Bullet(this.x + 35, this.y + 5, '#ffffff', -14, 4));
+                }
+            }
+        }
+
+        triggerAbility() {
+            if (!this.activeAbility || this.abilityCooldown > 0) return;
+            
+            const isElite = this.evolution >= 5;
+            let cooldownValue = 0;
+
+            if (this.activeAbility === 'shockwave') {
+                const radius = isElite ? 550 : 350;
+                shockwaves.push(new Shockwave(this.x, this.y, radius, isElite ? '#06b6d4' : null));
+                cooldownValue = isElite ? 250 : 400;
+                createExplosion(this.x, this.y, isElite ? '#06b6d4' : '#a855f7', 40);
+            } else if (this.activeAbility === 'timewarp') {
+                timeSlowFactor = 0.2;
+                timeSlowTimer = isElite ? 500 : 300;
+                cooldownValue = 700; 
+                createExplosion(this.x, this.y, '#60a5fa', 40);
+            } else if (this.activeAbility === 'bubblebomb') {
+                abilityProjectiles.push(new BubbleBomb(this.x, this.y - 20, isElite, isElite ? '#06b6d4' : null));
+                cooldownValue = isElite ? 350 : 500;
+                this.recoilY = 15;
+            }
+
+            this.abilityCooldown = cooldownValue;
+            this.abilityMaxCooldown = cooldownValue;
+            this.scale = 1.4;
+        }
+
+        update() {
+            if (keys['ArrowLeft'] || keys['KeyA']) this.x -= this.speed;
+            if (keys['ArrowRight'] || keys['KeyD']) this.x += this.speed;
+            if (keys['ArrowUp'] || keys['KeyW']) this.y -= this.speed;
+            if (keys['ArrowDown'] || keys['KeyS']) this.y += this.speed;
+
+            if (this.evolution >= 4) {
+                this.turretCooldown--;
+                if (this.turretCooldown <= 0) {
+                    const target = this.findClosestEnemy(this.x, this.y);
+                    if (target) {
+                        const angle = Math.atan2(target.y - this.y, target.x - this.x);
+                        const b = new Bullet(this.x, this.y, '#eab308', 12, 5);
+                        b.vx = Math.cos(angle) * 12;
+                        b.vy = Math.sin(angle) * 12;
+                        b.update = function() {
+                            this.x += this.vx * timeSlowFactor;
+                            this.y += this.vy * timeSlowFactor;
+                        };
+                        bullets.push(b);
+                        this.turretCooldown = this.evolution >= 5 ? 15 : 25; 
+                    }
+                }
+            }
+
+            if (this.hasMinions) {
+                minions.forEach(m => m.update());
+            }
+
+            if (this.abilityCooldown > 0) {
+                this.abilityCooldown--;
+                abilityProgress1.style.strokeDashoffset = 251.2 * (this.abilityCooldown / this.abilityMaxCooldown);
+                abilityTimerText1.innerText = Math.ceil(this.abilityCooldown / 60);
+            } else if (this.activeAbility) {
+                abilityProgress1.style.strokeDashoffset = "0";
+                abilityTimerText1.innerText = "READY";
+            }
+
+            this.recoilY *= 0.85; 
+            this.scale += (1 - this.scale) * 0.2;
+
+            if (this.x < this.width/2) this.x = this.width/2;
+            if (this.x > canvas.width - this.width/2) this.x = canvas.width - this.width/2;
+            if (this.y < this.height/2) this.y = this.height/2;
+            if (this.y > canvas.height - this.height/2) this.y = canvas.height - this.height/2;
+        }
+
+        findClosestEnemy(ox, oy) {
+            let closest = null;
+            let minDist = 1000;
+            enemies.forEach(en => {
+                const dist = Math.sqrt((en.x - ox)**2 + (en.y - oy)**2);
+                if (dist < minDist) { minDist = dist; closest = en; }
+            });
+            return closest;
+        }
+
+        applyUpgrade() {
+            lives = Math.min(MAX_LIVES, lives + 2);
+            updateUI();
+            if (this.evolution < 5) {
+                this.evolution++;
+                this.speed = this.baseSpeed + (this.evolution * 0.8);
+                
+                if (this.evolution === 1) {
+                    showNotice("EVOLVED: DUAL CANNONS", '#4ade80');
+                } else if (this.evolution === 2) {
+                    showMenu('ability');
+                } else if (this.evolution === 3) {
+                    showNotice("SUPERNOVA CLASS REACHED", '#facc15');
+                } else if (this.evolution === 4) {
+                    showNotice("AUTO-TURRET ONLINE", '#fbbf24');
+                    turretUi.style.display = 'block';
+                } else if (this.evolution === 5) {
+                    showMenu('final');
+                }
+            } else {
+                showNotice("HULL FULLY RESTORED!", '#4ade80');
+            }
+        }
+
+        draw() {
+            if (this.hasMinions) minions.forEach(m => m.draw());
+
+            ctx.save();
+            ctx.translate(this.x, this.y + this.recoilY);
+            ctx.scale(this.scale, this.scale);
+            
+            let glowColor = this.color;
+            if (this.evolution >= 1) glowColor = '#4ade80';
+            if (this.evolution >= 3) glowColor = '#a855f7';
+            if (this.evolution >= 4) glowColor = '#facc15';
+            if (this.evolution >= 5) glowColor = '#06b6d4';
+
+            ctx.shadowBlur = 20 + (this.evolution * 8);
+            ctx.shadowColor = glowColor;
+            ctx.fillStyle = glowColor;
+
+            ctx.beginPath();
+            ctx.moveTo(0, -this.height/2 - (this.evolution * 4));
+            ctx.lineTo(-this.width/2 - (this.evolution * 5), this.height/2);
+            
+            if (this.evolution >= 3) {
+                ctx.lineTo(-this.width/2 - 25, this.height/2 + 8);
+                ctx.lineTo(this.width/2 + 25, this.height/2 + 8);
+            }
+            if (this.evolution >= 5) {
+                ctx.lineTo(this.width/2 + 50, this.height/2 - 15);
+                ctx.lineTo(-this.width/2 - 50, this.height/2 - 15);
+            }
+            
+            ctx.lineTo(this.width/2 + (this.evolution * 5), this.height/2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    function showMenu(type) {
+        gamePaused = true;
+        abilityGrid.innerHTML = '';
+        
+        if (type === 'ability') {
+            document.getElementById('ability-title').innerText = "Special Upgrade";
+            document.getElementById('ability-desc').innerText = "SELECT A SPECIAL ABILITY SYSTEM";
+            Object.keys(ABILITIES).forEach(key => {
+                const ability = ABILITIES[key];
+                abilityGrid.appendChild(createAbilityCard(key, ability.icon, ability.name, ability.desc));
+            });
+        } else if (type === 'final') {
+            document.getElementById('ability-title').innerText = "Final Ascension";
+            document.getElementById('ability-desc').innerText = "CONVERT CURRENT POWER OR SELECT A NEW ONE";
+            
+            Object.keys(ABILITIES).forEach(key => {
+                if (key === player.activeAbility) {
+                    // This replaces the old ability slot with Minion Swarm passive choice
+                    abilityGrid.appendChild(createAbilityCard('minionswarm', '🛸', 'Minion Swarm', 'Keep current ability + summon automated drones.'));
+                } else {
+                    const ability = ABILITIES[key];
+                    abilityGrid.appendChild(createAbilityCard(key, ability.icon, ability.name, `Replace current power. Old power becomes Minion Swarm.`));
+                }
+            });
+        }
+        
+        abilityMenu.style.display = 'flex';
+    }
+
+    function createAbilityCard(id, icon, title, desc) {
+        const div = document.createElement('div');
+        div.className = 'ability-choice-card';
+        div.onclick = () => selectAbility(id);
+        div.innerHTML = `
+            <div class="text-4xl mb-3">${icon}</div>
+            <div class="font-bold text-white mb-2 text-lg uppercase">${title}</div>
+            <div class="text-xs text-gray-400 leading-relaxed">${desc}</div>
+        `;
+        return div;
+    }
+
+    function selectAbility(type) {
+        if (type === 'minionswarm') {
+            // Player chose the "Minion Swarm" slot which kept their existing ability
+            player.hasMinions = true;
+            minions = [new Minion(0), new Minion(Math.PI * 0.66), new Minion(Math.PI * 1.33)];
+            minionUi.style.display = 'block';
+            showNotice("MINION SWARM ACTIVATED!", '#06b6d4');
+        } else {
+            // Player chose a different active ability
+            if (player.evolution === 5) {
+                // If this happened at level 5, their old one automatically becomes passive
+                player.hasMinions = true;
+                minions = [new Minion(0), new Minion(Math.PI * 0.66), new Minion(Math.PI * 1.33)];
+                minionUi.style.display = 'block';
+                showNotice("ASCENSION COMPLETE", '#06b6d4');
+            } else {
+                document.getElementById('ability-container-1').style.display = 'flex';
+                showNotice("SYSTEM INITIALIZED", '#a855f7');
+            }
+            
+            player.activeAbility = type;
+            player.abilityCooldown = 0;
+            abilityNameLabel1.innerText = type.replace('bomb', ' BOMB').toUpperCase() + " (E)";
+        }
+
+        gamePaused = false;
+        abilityMenu.style.display = 'none';
+        requestAnimationFrame(gameLoop);
+    }
+
+    function showNotice(text, color) {
+        upgradeNotice.innerText = text;
+        upgradeNotice.style.color = color;
+        upgradeNotice.style.opacity = '1';
+        setTimeout(() => upgradeNotice.style.opacity = '0', 2500);
+    }
+
+    class BubbleBomb {
+        constructor(x, y, enhanced, customColor) {
+            this.x = x; this.y = y;
+            this.vx = 0; this.vy = -12;
+            this.radius = 12;
+            this.life = 45; 
+            this.enhanced = enhanced;
+            this.color = customColor || (enhanced ? '#06b6d4' : '#60a5fa');
+        }
+        update() {
+            this.y += this.vy * timeSlowFactor;
+            this.life -= timeSlowFactor;
+            if (this.life <= 0) { this.explode(); return true; }
+            return false;
+        }
+        explode() {
+            const count = this.enhanced ? 36 : 18;
+            const speed = 9;
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2;
+                const b = new Bullet(this.x, this.y, this.color, Math.sin(angle) * speed, 8);
+                b.vx = Math.cos(angle) * speed; b.vy = Math.sin(angle) * speed;
+                b.update = function() { this.x += this.vx * timeSlowFactor; this.y += this.vy * timeSlowFactor; };
+                bullets.push(b);
+            }
+            createExplosion(this.x, this.y, this.color, 30);
+        }
+        draw() {
+            ctx.save();
+            ctx.shadowBlur = 20; ctx.shadowColor = this.color; ctx.fillStyle = this.color;
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius + Math.sin(Date.now()/100)*4, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class Shockwave {
+        constructor(x, y, maxRadius, customColor) {
+            this.x = x; this.y = y; this.radius = 10;
+            this.maxRadius = maxRadius; this.speed = 12;
+            this.opacity = 1;
+            this.color = customColor || (player.evolution >= 3 ? '#facc15' : '#a855f7');
+        }
+        update() {
+            this.radius += this.speed * timeSlowFactor;
+            this.opacity -= 0.015 * timeSlowFactor;
+            return this.opacity <= 0;
+        }
+        draw() {
+            ctx.save();
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = this.color; ctx.lineWidth = 10; ctx.globalAlpha = this.opacity; ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    class PowerUp {
+        constructor() {
+            this.radius = 20;
+            this.x = Math.random() * (canvas.width - 60) + 30;
+            this.y = -50;
+            this.speed = 1.8; 
+            this.pulse = 0;
+        }
+        update() { this.y += this.speed * timeSlowFactor; this.pulse += 0.05; }
+        draw() {
+            ctx.save();
+            ctx.shadowBlur = 30; ctx.shadowColor = '#4ade80'; ctx.fillStyle = '#4ade80';
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius + Math.sin(this.pulse)*6, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    class EnemyShip {
+        constructor() {
+            this.width = 30; this.height = 30; this.radius = 18;
+            this.x = Math.random() * (canvas.width - 40) + 20;
+            this.y = -50;
+            this.speed = 2.8 + (score / 2000);
+            this.type = 'ship';
+            this.color = '#f87171';
+            this.phase = Math.random() * Math.PI * 2;
+        }
+        draw() {
+            ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(Math.PI);
+            ctx.fillStyle = this.color;
+            ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(-15, 15); ctx.lineTo(0, 5); ctx.lineTo(15, 15); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+        update() { this.y += this.speed * timeSlowFactor; this.x += Math.sin(this.y / 50 + this.phase) * 2.5 * timeSlowFactor; }
+    }
+
+    class EliteDestroyer {
+        constructor() {
+            this.width = 90; this.height = 70; this.radius = 45;
+            this.x = Math.random() * (canvas.width - 120) + 60;
+            this.y = -100;
+            this.targetY = 100 + Math.random() * 60; 
+            this.speed = 1.2 + (score / 4000);
+            this.type = 'elite';
+            this.color = '#a855f7';
+            this.shootTimer = 0;
+            this.health = 12 + Math.floor(score / 3500); 
+        }
+        draw() {
+            ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(Math.PI);
+            ctx.fillStyle = this.color; ctx.shadowBlur = 25; ctx.shadowColor = this.color;
+            ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(-45, 15); ctx.lineTo(-20, 35); ctx.lineTo(20, 35); ctx.lineTo(45, 15); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+        update() {
+            if (this.y < this.targetY) this.y += this.speed * timeSlowFactor;
+            else this.y = this.targetY + Math.sin(Date.now() / 600) * 15;
+            this.x += (player.x - this.x) * 0.008 * timeSlowFactor;
+            this.shootTimer += timeSlowFactor;
+            if (this.shootTimer > 80) { 
+                enemyBullets.push(new Bullet(this.x - 30, this.y + 20, '#ff3333', 6));
+                enemyBullets.push(new Bullet(this.x + 30, this.y + 20, '#ff3333', 6));
+                this.shootTimer = 0;
+            }
+        }
+    }
+
+    class Asteroid {
+        constructor() {
+            this.radius = 18 + Math.random() * 28;
+            this.x = Math.random() * canvas.width;
+            this.y = -this.radius;
+            this.speed = 2 + (score / 2000);
+            this.rotation = 0;
+            this.rotationSpeed = (Math.random() - 0.5) * 0.06;
+            this.type = 'asteroid';
+        }
+        draw() {
+            ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rotation);
+            ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for(let i=0; i<8; i++) {
+                let angle = (i/8) * Math.PI * 2;
+                let r = this.radius * (0.8 + Math.random() * 0.4);
+                let px = Math.cos(angle) * r; let py = Math.sin(angle) * r;
+                if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath(); ctx.stroke(); ctx.restore();
+        }
+        update() { this.y += this.speed * timeSlowFactor; this.rotation += this.rotationSpeed * timeSlowFactor; }
+    }
+
+    class Bullet {
+        constructor(x, y, color, speed, radius = 4) {
+            this.x = x; this.y = y; this.speed = speed;
+            this.radius = radius; this.color = color;
+        }
+        draw() {
+            ctx.fillStyle = this.color; ctx.shadowBlur = 15; ctx.shadowColor = this.color;
+            ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fill();
+        }
+        update() { this.y += this.speed * timeSlowFactor; }
+    }
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y; this.color = color;
+            this.vx = (Math.random() - 0.5) * 8; this.vy = (Math.random() - 0.5) * 8;
+            this.life = 1.0;
+        }
+        update() { this.x += this.vx * timeSlowFactor; this.y += this.vy * timeSlowFactor; this.life -= 0.03 * timeSlowFactor; }
+        draw() { ctx.globalAlpha = this.life; ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, 3, 3); ctx.globalAlpha = 1; }
+    }
+
+    function init() {
+        player = new Player();
+        bullets = []; enemies = []; enemyBullets = []; particles = []; powerups = []; shockwaves = []; abilityProjectiles = []; minions = [];
+        stars = Array.from({length: 100}, () => ({
+            x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+            size: Math.random() * 1.5 + 0.5, speed: Math.random() * 0.8 + 0.5
+        }));
+        score = 0; lives = MAX_LIVES; spacePressed = false;
+        timeSlowFactor = 1; timeSlowTimer = 0;
+        document.getElementById('ability-container-1').style.display = 'none';
+        turretUi.style.display = 'none';
+        minionUi.style.display = 'none';
+        updateUI();
+    }
+
+    function updateUI() {
+        scoreEl.innerText = score;
+        livesEl.innerText = '❤'.repeat(Math.max(0, lives));
+    }
+
+    function createExplosion(x, y, color, count = 15) {
+        for(let i=0; i<count; i++) particles.push(new Particle(x, y, color));
+    }
+
+    function startGame() {
+        init();
+        gameActive = true; gamePaused = false;
+        startMenu.style.display = 'none'; abilityMenu.style.display = 'none'; gameOverMenu.style.display = 'none';
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver() {
+        gameActive = false;
+        finalScoreEl.innerText = score;
+        gameOverMenu.style.display = 'flex';
+    }
+
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if(e.code === 'Space' && gameActive && !spacePressed && !gamePaused) {
+            player.shoot(); spacePressed = true;
+        }
+        if((e.code === 'KeyE') && gameActive && !gamePaused) player.triggerAbility();
+    });
+
+    window.addEventListener('keyup', e => {
+        keys[e.code] = false;
+        if(e.code === 'Space') spacePressed = false;
+    });
+
+    function gameLoop() {
+        if(!gameActive || gamePaused) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (timeSlowFactor < 1) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.08)'; ctx.fillRect(0,0, canvas.width, canvas.height);
+            timeSlowTimer--;
+            if (timeSlowTimer <= 0) timeSlowFactor = 1;
+        }
+
+        stars.forEach(s => {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.fillRect(s.x, s.y, s.size, s.size);
+            s.y += s.speed * timeSlowFactor;
+            if(s.y > canvas.height) s.y = -10;
+        });
+
+        player.update();
+        player.draw();
+
+        shockwaves.forEach((sw, swi) => { if(sw.update()) shockwaves.splice(swi, 1); else sw.draw(); });
+        abilityProjectiles.forEach((ap, api) => { if(ap.update()) abilityProjectiles.splice(api, 1); else ap.draw(); });
+
+        const spawnChance = 0.025 + (score / 35000); 
+        if(Math.random() < (spawnChance * timeSlowFactor)) {
+            const r = Math.random();
+            const eliteCount = enemies.filter(e => e.type === 'elite').length;
+            if (r < 0.05 && eliteCount < 2) enemies.push(new EliteDestroyer());
+            else if (r < 0.35) enemies.push(new EnemyShip());
+            else enemies.push(new Asteroid());
+        }
+
+        if(Math.random() < 0.001) powerups.push(new PowerUp());
+
+        bullets.forEach((b, bi) => {
+            b.update(); b.draw();
+            if(b.y < -50 || b.y > canvas.height + 50 || b.x < -50 || b.x > canvas.width + 50) bullets.splice(bi, 1);
+        });
+
+        enemyBullets.forEach((eb, ebi) => {
+            eb.update(); eb.draw();
+            shockwaves.forEach(sw => {
+                if(eb && Math.sqrt((eb.x - sw.x)**2 + (eb.y - sw.y)**2) < sw.radius) enemyBullets.splice(ebi, 1);
+            });
+            if (eb && Math.sqrt((eb.x - player.x)**2 + (eb.y - player.y)**2) < 22) {
+                enemyBullets.splice(ebi, 1);
+                lives--; createExplosion(player.x, player.y, '#ef4444', 20); updateUI();
+                if(lives <= 0) gameOver();
+            }
+        });
+
+        powerups.forEach((p, pi) => {
+            p.update(); p.draw();
+            if (Math.sqrt((player.x - p.x)**2 + (player.y - p.y)**2) < p.radius + 20) {
+                player.applyUpgrade(); createExplosion(p.x, p.y, '#4ade80', 40); powerups.splice(pi, 1);
+            }
+        });
+
+        enemies.forEach((en, ei) => {
+            en.update(); en.draw();
+            shockwaves.forEach(sw => {
+                if(en && Math.sqrt((en.x - sw.x)**2 + (en.y - sw.y)**2) < sw.radius + en.radius) {
+                    createExplosion(en.x, en.y, en.color || '#9ca3af', 20); enemies.splice(ei, 1);
+                    score += 50; updateUI();
+                }
+            });
+            if(en && Math.sqrt((player.x - en.x)**2 + (player.y - en.y)**2) < en.radius + 20) {
+                enemies.splice(ei, 1);
+                lives--; createExplosion(player.x, player.y, '#ef4444', 25); updateUI();
+                if(lives <= 0) gameOver();
+            }
+            bullets.forEach((b, bi) => {
+                if(!en) return;
+                if(Math.sqrt((b.x - en.x)**2 + (b.y - en.y)**2) < en.radius + b.radius) {
+                    bullets.splice(bi, 1);
+                    if (en.type === 'elite') {
+                        en.health--;
+                        if (en.health <= 0) {
+                            createExplosion(en.x, en.y, '#a855f7', 40); enemies.splice(ei, 1);
+                            score += 1500; updateUI();
+                        }
+                    } else {
+                        createExplosion(en.x, en.y, en.type === 'ship' ? '#f87171' : '#9ca3af', 15);
+                        enemies.splice(ei, 1); 
+                        score += en.type === 'ship' ? 100 : 30; updateUI();
+                    }
+                }
+            });
+            if(en && (en.y > canvas.height + 150 || en.x > canvas.width + 150 || en.x < -150)) enemies.splice(ei, 1);
+        });
+
+        particles.forEach((p, pi) => { p.update(); p.draw(); if(p.life <= 0) particles.splice(pi, 1); });
+
+        requestAnimationFrame(gameLoop);
+    }
+</script>
+</body>
+</html>
